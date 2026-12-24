@@ -925,12 +925,19 @@
   //   - not on a first install (no previous controller): nothing old is showing
   //   - not while the page says it is busy (e.g. saving tools for offline)
   //   - at most once per 15 s, so it can never loop
+  //   - not when a DIFFERENT worker hands over: the landing page's worker (scope /)
+  //     covers every page until a page's own worker takes over on its first open --
+  //     that hand-over is not an update (found live 2026-11-23: one needless blink)
   function ec225ReloadOnUpdate(sw, store, reload, isBusy){
     if (!sw || !sw.addEventListener) return false;
     const hadController = !!sw.controller;
+    const script = function(){ return sw.controller && sw.controller.scriptURL ? String(sw.controller.scriptURL).split('?')[0] : ''; };
+    const before = script();
     let done = false;
     sw.addEventListener('controllerchange', function(){
       if (!hadController || done) return;
+      const now = script();
+      if (before && now && now !== before) return;
       if (isBusy && isBusy()) return;
       let last = 0;
       try { last = Number(store.getItem('ec225-sw-reloaded-at') || 0); } catch (e) {}
